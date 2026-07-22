@@ -679,6 +679,26 @@ func TestParsePorcelainV2_RepoStatus(t *testing.T) {
 `,
 			expectedStatus: StatusChanges,
 		},
+		{
+			name: "StatusPush - no upstream, has commit",
+			input: `# branch.oid 9f78131cdb71b6b373a10180cdc1c5a315c457bf
+# branch.head main
+`,
+			expectedStatus: StatusPush,
+		},
+		{
+			name: "StatusOK - no upstream, no commit",
+			input: `# branch.head (detached)
+`,
+			expectedStatus: StatusOK,
+		},
+		{
+			name: "StatusOK - detached HEAD with commit, no upstream",
+			input: `# branch.oid 9f78131cdb71b6b373a10180cdc1c5a315c457bf
+# branch.head (detached)
+`,
+			expectedStatus: StatusOK,
+		},
 	}
 
 	for _, tt := range tests {

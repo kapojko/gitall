@@ -60,6 +60,9 @@ func (s *Status) RepoStatus() RepoStatus {
 	if s.HasUnpushed {
 		return StatusPush
 	}
+	if s.Branch.Upstream == "" && s.Branch.Commit != "" && !strings.HasPrefix(s.Branch.Head, "(") {
+		return StatusPush
+	}
 	return StatusOK
 }
 
