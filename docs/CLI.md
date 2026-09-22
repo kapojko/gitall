@@ -7,22 +7,22 @@
 ## Synopsis
 
 ```
-gitall [path]
-gitall --dir <path>
+gitall [--dir <path>]... [--parallel <n>]
 ```
 
 ## Commands
 
-gitall is a single command utility. It recursively walks all subdirectories and displays combined git status for all repositories found.
+gitall is a single command utility. It recursively walks all subdirectories and displays combined git status for all repositories found. When multiple `--dir` flags are given, each directory is processed one by one, in the order specified.
 
 **Usage:**
 ```
-gitall [path]
+gitall [--dir <path>]... [--parallel <n>]
 ```
 
 **Flags:**
 - `-h, --help` - Display help
-- `--dir` - Starting directory (defaults to current directory)
+- `--dir <path>` - Starting directory; can be specified multiple times to process several directory trees (defaults to current directory)
+- `--parallel <n>` - Number of parallel workers used to walk each directory tree (default: 8, minimum: 1)
 
 ## Examples
 
@@ -33,8 +33,17 @@ gitall
 
 ### Display status of specific directory
 ```bash
-gitall /path/to/directory
 gitall --dir /path/to/directory
+```
+
+### Process multiple directories
+```bash
+gitall --dir /path/one --dir /path/two
+```
+
+### Control parallelism
+```bash
+gitall --dir /path/to/directory --parallel 8
 ```
 
 ## Output Format

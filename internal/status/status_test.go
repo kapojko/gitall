@@ -308,7 +308,7 @@ func TestExecute_Integration(t *testing.T) {
 	var buf bytes.Buffer
 	cmd := NewCommand(&buf)
 
-	err := cmd.Execute(context.Background(), tmpDir)
+	err := cmd.Execute(context.Background(), tmpDir, 4)
 	if err != nil {
 		t.Fatalf("Execute failed: %v", err)
 	}

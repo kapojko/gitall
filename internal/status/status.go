@@ -3,6 +3,7 @@ package status
 import (
 	"context"
 	"fmt"
+	"sort"
 	"io"
 	"os"
 	"strings"
@@ -28,8 +29,9 @@ func NewCommand(w io.Writer) *Command {
 	return &Command{Writer: w}
 }
 
-func (c *Command) Execute(ctx context.Context, root string) error {
+func (c *Command) Execute(ctx context.Context, root string, parallel int) error {
 	walker := git.NewWalker(root)
+	walker.SetParallel(parallel)
 
 	prog := progress.New(c.Writer)
 	prog.SetPrefix("Walking directories")
@@ -60,25 +62,50 @@ func (c *Command) Execute(ctx context.Context, root string) error {
 }
 
 func (c *Command) buildResults(repos []*git.Repository) []RepoResult {
-	results := make([]RepoResult, 0, len(repos))
+	// With parallel walking, repository discovery order is nondeterministic.
+	// Rebuild the tree from parent links and emit it in a deterministic
+	// depth-first preorder with children sorted by path.
+
+	byParent := make(map[string][]*git.Repository)
+	allPaths := make(map[string]bool, len(repos))
 
 	for _, repo := range repos {
-		depth := 0
-		isSub := false
-
-		p := repo.Parent
-		for p != nil {
-			depth++
-			isSub = true
-			p = p.Parent
+		allPaths[repo.Path] = true
+		if repo.Parent != nil {
+			byParent[repo.Parent.Path] = append(byParent[repo.Parent.Path], repo)
 		}
+	}
 
+	var roots []*git.Repository
+	for _, repo := range repos {
+		if repo.Parent == nil || !allPaths[repo.Parent.Path] {
+			roots = append(roots, repo)
+		}
+	}
+	sort.Slice(roots, func(i, j int) bool {
+		return roots[i].Path < roots[j].Path
+	})
+
+	results := make([]RepoResult, 0, len(repos))
+	var walk func(repo *git.Repository, depth int)
+	walk = func(repo *git.Repository, depth int) {
 		results = append(results, RepoResult{
 			Path:        repo.Path,
 			Status:      repo.Status,
 			Depth:       depth,
-			IsSubmodule: isSub,
+			IsSubmodule: depth > 0,
 		})
+
+		children := byParent[repo.Path]
+		sort.Slice(children, func(i, j int) bool {
+			return children[i].Path < children[j].Path
+		})
+		for _, child := range children {
+			walk(child, depth+1)
+		}
+	}
+	for _, root := range roots {
+		walk(root, 0)
 	}
 
 	return results
@@ -220,10 +247,10 @@ func colorize(text, color string) string {
 	return color + text + Reset
 }
 
-func RunStatus(root string) error {
+func RunStatus(root string, parallel int) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 
 	cmd := NewCommand(os.Stdout)
-	return cmd.Execute(ctx, root)
+	return cmd.Execute(ctx, root, parallel)
 }

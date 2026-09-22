@@ -13,7 +13,7 @@ Entry point for the CLI application. Contains:
 ### `internal/git`
 Git parsing and repository discovery logic. Contains:
 - `parser.go` - Parses `git status --porcelain=v2 --branch` output
-- `walker.go` - Recursively walks directory tree to find git repositories
+- `walker.go` - Walks directory tree to find git repositories using a pool of parallel workers (worker count set via `SetParallel`)
 
 ### `internal/status`
 Status display command implementation. Contains:
@@ -54,8 +54,10 @@ Represents a discovered repository:
 - `Parent` - Parent repository (for submodules)
 
 ### `git.Walker`
-Walks directory tree to discover repositories:
-- `Walk(ctx)` - Returns list of discovered repositories
+Walks directory tree to discover repositories using a fixed-size worker pool:
+- `Walk(ctx)` - Returns list of discovered repositories (discovery order is nondeterministic with parallelism; display order is normalized by the status command)
+- `SetParallel(n)` - Sets the number of concurrent directory walkers (minimum 1)
+- `SetProgressCallback(cb)` - Registers a progress callback invoked as top-level directories are examined
 
 ### `status.RepoResult`
 Formatted result for display:

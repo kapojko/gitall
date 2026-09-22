@@ -219,3 +219,64 @@ func TestWalker_SkipDuplicateGitDirs(t *testing.T) {
 		t.Errorf("expected 3 repos, got %d", len(repos))
 	}
 }
+
+func TestWalker_ParallelMatchesSequential(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	// Build a small tree: two top-level repos, one nested plain dir,
+	// one repo inside the nested dir.
+	repo1 := filepath.Join(tmpDir, "repo1")
+	repo2 := filepath.Join(tmpDir, "repo2")
+	nested := filepath.Join(tmpDir, "nested")
+	repo3 := filepath.Join(nested, "repo3")
+
+	for _, dir := range []string{filepath.Join(repo1, ".git"), filepath.Join(repo2, ".git"), filepath.Join(repo3, ".git"), nested} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatalf("failed to create %s: %v", dir, err)
+		}
+	}
+
+	seq := NewWalker(tmpDir)
+	seq.SetParallel(1)
+	seqRepos, err := seq.Walk(context.Background())
+	if err != nil {
+		t.Fatalf("sequential Walk failed: %v", err)
+	}
+
+	par := NewWalker(tmpDir)
+	par.SetParallel(4)
+	parRepos, err := par.Walk(context.Background())
+	if err != nil {
+		t.Fatalf("parallel Walk failed: %v", err)
+	}
+
+	if len(parRepos) != len(seqRepos) {
+		t.Fatalf("expected %d repos, got %d", len(seqRepos), len(parRepos))
+	}
+
+	seqPaths := make(map[string]bool, len(seqRepos))
+	for _, r := range seqRepos {
+		seqPaths[r.Path] = true
+	}
+	for _, r := range parRepos {
+		if !seqPaths[r.Path] {
+			t.Errorf("unexpected repo discovered in parallel walk: %s", r.Path)
+		}
+	}
+}
+
+func TestWalker_ParallelCancelled(t *testing.T) {
+	tmpDir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(tmpDir, ".git"), 0755); err != nil {
+		t.Fatalf("failed to create .git dir: %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	walker := NewWalker(tmpDir)
+	walker.SetParallel(4)
+	if _, err := walker.Walk(ctx); err != context.Canceled {
+		t.Fatalf("expected context.Canceled, got %v", err)
+	}
+}
