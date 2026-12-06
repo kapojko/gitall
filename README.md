@@ -68,6 +68,20 @@ On Windows:
 go build -o bin/gitall.exe ./cmd/gitall
 ```
 
+### Build & Install Scripts
+
+- `build_install.sh` - builds the binary and installs it to `~/.local/bin` (adds it to `PATH` via `~/.bashrc` if needed):
+
+  ```bash
+  ./build_install.sh
+  ```
+
+- `build_install.ps1` - builds the binary and installs it to `C:\Programs\Util` (PowerShell):
+
+  ```powershell
+  ./build_install.ps1
+  ```
+
 ## Testing
 
 Run all tests:
